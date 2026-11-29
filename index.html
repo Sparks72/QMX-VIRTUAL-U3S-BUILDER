@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QMX Virtual U3S Builder</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700&display=swap');
+
+  :root {
+    --bg:        #0a0f0a;
+    --surface:   #0e160e;
+    --border:    #1a2e1a;
+    --glow:      #39ff14;
+    --dim:       #2a6b2a;
+    --muted:     #4a7a4a;
+    --text:      #c8f0c8;
+    --label:     #7ab87a;
+    --warn:      #f0c030;
+    --err:       #ff4444;
+    --ok:        #39ff14;
+    --font-mono: 'Share Tech Mono', 'Courier New', monospace;
+    --font-disp: 'Orbitron', sans-serif;
+  }
+  html[data-theme="light"] {
+    --bg:      #f4f7f4;
+    --surface: #ffffff;
+    --border:  #b8ccb8;
+    --glow:    #1a7a1a;
+    --dim:     #5a8a5a;
+    --muted:   #6a9a6a;
+    --text:    #1a2e1a;
+    --label:   #2a5a2a;
+    --warn:    #b07800;
+    --err:     #cc2222;
+    --ok:      #1a7a1a;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { overflow: auto; }
+  body {
+    background: var(--bg); color: var(--text); font-family: var(--font-mono);
+    font-size: 13px; min-height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    border-bottom: 1px solid var(--border); padding: 14px 24px 12px;
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    background: var(--surface); box-shadow: 0 0 18px rgba(57,255,20,0.06);
+  }
+  header h1 {
+    font-family: var(--font-disp); font-size: 17px; font-weight: 700;
+    letter-spacing: 0.1em; color: var(--glow); text-shadow: 0 0 12px rgba(57,255,20,0.5);
+  }
+  header .sub { font-size: 11px; color: var(--muted); letter-spacing: 0.06em; }
+  .badge { margin-left: auto; font-size: 10px; color: var(--dim); border: 1px solid var(--border); padding: 3px 8px; border-radius: 3px; }
+  .status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--err); box-shadow: 0 0 6px var(--err); flex-shrink: 0; }
+  .status-dot.connected { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .status-dot.busy { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  .conn-wrap { display: flex; align-items: center; gap: 8px; }
+  .scale-wrap { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--label); }
+  .scale-wrap select { padding: 6px 8px; font-size: 12px; min-height: 30px; cursor: pointer; }
+  button {
+    font-family: var(--font-mono); background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); padding: 6px 12px; border-radius: 4px; cursor: pointer;
+    font-size: 12px; transition: all .15s;
+  }
+  button:hover:not(:disabled) { border-color: var(--glow); color: var(--glow); box-shadow: 0 0 8px rgba(57,255,20,0.2); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { border-color: var(--glow); color: var(--glow); }
+  button.danger:hover:not(:disabled) { border-color: var(--err); color: var(--err); box-shadow: 0 0 8px rgba(255,68,68,0.2); }
+  select, input[type=text], input[type=number] {
+    font-family: var(--font-mono); background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 3px; padding: 4px 6px; font-size: 12px;
+  }
+  select:focus, input:focus { outline: none; border-color: var(--glow); }
+  textarea {
+    font-family: var(--font-mono); background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 3px; padding: 6px; font-size: 12px; resize: vertical;
+  }
+  input.invalid, select.invalid { border-color: var(--err); box-shadow: 0 0 6px rgba(255,68,68,0.3); }
+
+  main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--surface); padding: 0 16px; }
+  .tab {
+    padding: 10px 16px; font-size: 12px; color: var(--muted); cursor: pointer;
+    border-bottom: 2px solid transparent; letter-spacing: 0.04em;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--glow); border-bottom-color: var(--glow); }
+  .tab .count { font-size: 10px; color: var(--err); margin-left: 4px; }
+  .tab-content { display: none; flex: 1; overflow: auto; padding: 16px 24px; }
+  .tab-content.active { display: block; }
+
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; margin-bottom: 16px; }
+  .panel-title { font-size: 11px; color: var(--label); letter-spacing: 0.08em; margin-bottom: 10px; text-transform: uppercase; }
+
+  .field-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 3px; }
+  .field label { font-size: 11px; color: var(--label); }
+  .field .hint { font-size: 10px; color: var(--muted); }
+  .field-row { display: flex; gap: 6px; align-items: center; }
+
+  table.sched { border-collapse: collapse; font-size: 11px; white-space: nowrap; }
+  table.sched th, table.sched td { border: 1px solid var(--border); padding: 4px 6px; text-align: center; }
+  table.sched th { background: var(--bg); color: var(--label); font-weight: normal; position: sticky; top: 0; }
+  table.sched td.row-label { text-align: left; color: var(--label); background: var(--bg); position: sticky; left: 0; }
+  table.sched input, table.sched select { width: 100%; min-width: 90px; font-size: 11px; padding: 3px 4px; }
+  table.sched td.hint-row { color: var(--muted); font-size: 9px; }
+  .sched-wrap { overflow: auto; max-height: 70vh; }
+
+  .msg-card { border: 1px solid var(--border); border-radius: 5px; padding: 10px; margin-bottom: 10px; }
+  .msg-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .msg-head .name { color: var(--label); font-size: 11px; }
+  .msg-head .count { font-size: 10px; color: var(--muted); }
+  .msg-card textarea { width: 100%; min-height: 44px; }
+  .tag-btns { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+  .tag-btns button { padding: 2px 7px; font-size: 10px; }
+
+  .log { font-size: 11px; background: var(--bg); border: 1px solid var(--border); border-radius: 5px;
+    padding: 8px; height: 100%; overflow-y: auto; }
+  .log-line { display: flex; gap: 8px; padding: 1px 0; }
+  .log-ts { color: var(--dim); flex-shrink: 0; }
+  .log-tx { color: var(--label); }
+  .log-rx { color: var(--glow); }
+  .log-err { color: var(--err); }
+  .log-info { color: var(--muted); }
+  .log-section { color: var(--warn); margin: 6px 0 2px; font-size: 10px; letter-spacing: .05em; }
+
+  .validation { border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; margin: 0 24px 0; background: var(--surface); }
+  .validation.ok { border-color: var(--dim); }
+  .validation.bad { border-color: var(--err); }
+  .validation ul { list-style: none; margin-top: 6px; }
+  .validation li { font-size: 11px; color: var(--err); padding: 2px 0; }
+  .validation .ok-msg { font-size: 11px; color: var(--ok); }
+
+  .toolbar { display: flex; gap: 8px; padding: 10px 24px; border-top: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; align-items: center; }
+  .toolbar .spacer { flex: 1; }
+  .progress-wrap { display: none; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+  .progress-wrap.visible { display: flex; }
+  .progress-track { width: 140px; height: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 3px; overflow: hidden; }
+  .progress-bar { height: 100%; background: var(--glow); width: 0%; transition: width .2s; }
+
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--surface); border: 1px solid var(--glow); color: var(--glow); padding: 10px 18px;
+    border-radius: 6px; font-size: 12px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 50; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+  #toast.err { border-color: var(--err); color: var(--err); }
+
+  .no-serial { display: none; padding: 10px 24px; background: var(--err); color: #200; font-size: 12px; }
+  .advanced { margin-top: 8px; }
+  .advanced summary { cursor: pointer; color: var(--muted); font-size: 11px; }
+  .advanced-body { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; align-items: end; }
+
+  .freq-picker { display: flex; gap: 4px; }
+  .freq-picker select { max-width: 130px; }
+</style>
+</head>
+<body>
+
+<div id="no-serial" class="no-serial">Web Serial API not available — use Chrome or Edge on desktop.</div>
+
+<header>
+  <h1>QMX VIRTUAL U3S BUILDER</h1>
+  <span class="sub">beacon schedule &amp; message editor · CAT over Web Serial</span>
+  <div class="conn-wrap">
+    <span id="dot" class="status-dot"></span>
+    <span id="conn-text">Not connected</span>
+  </div>
+  <button id="btn-connect">Connect</button>
+  <button id="btn-disconnect" disabled>Disconnect</button>
+  <button id="btn-theme">☀ Light</button>
+  <label class="scale-wrap" for="ui-scale">Text
+    <select id="ui-scale">
+      <option value="1">100%</option>
+      <option value="1.15">115%</option>
+      <option value="1.3">130%</option>
+      <option value="1.5">150%</option>
+      <option value="1.75">175%</option>
+      <option value="2">200%</option>
+    </select>
+  </label>
+  <span class="badge">115200 8N1</span>
+</header>
+
+<div id="validation" class="validation ok" style="margin:12px 24px 0;">
+  <div class="panel-title" style="margin-bottom:4px;">Validation</div>
+  <div id="validation-summary" class="ok-msg">No configuration loaded yet.</div>
+  <ul id="validation-list"></ul>
+</div>
+
+<main>
+  <div class="tabs">
+    <div class="tab active" data-tab="config">Main Config</div>
+    <div class="tab" data-tab="schedule">Schedule</div>
+    <div class="tab" data-tab="messages">Messages</div>
+    <div class="tab" data-tab="log">Log</div>
+  </div>
+
+  <div id="tab-config" class="tab-content active">
+    <div class="panel">
+      <div class="panel-title">Virtual U3S — main configuration</div>
+      <div class="field-grid">
+        <div class="field">
+          <label>Enable</label>
+          <select id="cfg-enable"><option>DISABLED</option><option>ENABLED</option></select>
+          <span class="hint">Runs automatically on power-up / menu exit when ENABLED</span>
+        </div>
+        <div class="field">
+          <label>PA Voltage</label>
+          <input type="number" id="cfg-pav" step="0.1" min="0" max="16">
+          <span class="hint">Power ∝ voltage². 6.0 on a 12V build ≈ ¼ power (~1W)</span>
+        </div>
+        <div class="field">
+          <label>Callsign</label>
+          <input type="text" id="cfg-callsign" maxlength="14" style="text-transform:uppercase">
+          <span class="hint">≤14 chars generally; 4–6 chars + valid pattern for WSPR/Opera (no spaces)</span>
+        </div>
+        <div class="field">
+          <label>Locator</label>
+          <input type="text" id="cfg-locator" maxlength="6" style="text-transform:uppercase">
+          <span class="hint">6 chars AA00AA — required by any slot using WSPR or PI4</span>
+        </div>
+        <div class="field">
+          <label>Extended WSPR</label>
+          <select id="cfg-extwspr"><option>DISABLED</option><option>ENABLED</option></select>
+          <span class="hint">Allows callsign prefix/suffix + full 6-char locator; costs a 2nd TX slot (4 min total)</span>
+        </div>
+        <div class="field">
+          <label>FSK shift (Hz)</label>
+          <input type="number" id="cfg-fskshift" min="0" max="999">
+          <span class="hint">Symbol/text height for FSKCW, DFCW, Slow Hell. 4–5Hz typical for slow modes</span>
+        </div>
+        <div class="field">
+          <label>Frame (min)</label>
+          <input type="number" id="cfg-frame" min="0" max="255">
+          <span class="hint">0 = sequential, no stacking. Required non-zero for WSPR/WSPR15/PI4/JT9/JT65/ISCAT</span>
+        </div>
+        <div class="field">
+          <label>Start (min)</label>
+          <input type="number" id="cfg-start" min="0" max="255">
+          <span class="hint">Offset within the hour that the Frame cycle begins</span>
+        </div>
+        <div class="field">
+          <label>Cal. time (s)</label>
+          <input type="number" id="cfg-caltime" min="0" max="250">
+          <span class="hint">GPS-disciplined TCXO calibration duration, max 250s. Needs GPS + non-zero Frame</span>
+        </div>
+        <div class="field">
+          <label>Set time (HHMM)</label>
+          <div class="field-row">
+            <input type="text" id="cfg-settime" maxlength="4" style="width:70px" readonly>
+            <button id="btn-time-now" type="button" disabled title="Not settable via CAT — see hint">Now (UTC)</button>
+          </div>
+          <span class="hint">Read-only here: this is the live RTC, not a stored setting. Writes to it over CAT are silently ignored by the radio (confirmed on real hardware). Set it on the LCD, or connect GPS for auto-sync.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-schedule" class="tab-content">
+    <div class="panel">
+      <div class="panel-title">Transmission schedule — 16 slots (TX 0–15)</div>
+      <div class="sched-wrap">
+        <table class="sched" id="sched-table"></table>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-messages" class="tab-content">
+    <div class="panel">
+      <div class="panel-title">Messages — free-text slots used by CW / QRSS / FSKCW / DFCW / Hell / RTTY / JT9 / JT65 / ISCAT etc.</div>
+      <div class="hint" style="margin-bottom:10px;">
+        Tags: #CS callsign · #M4 4-char locator · #M6 6-char locator · #LT latitude · #LN longitude · #AT altitude · #GV GPS valid flag.
+        Unrecognised tags send a blank space. FSKCW custom patterns: wrap in <code>*</code>…<code>*</code>, first 2 digits = seconds/symbol, then digits/letters 1–Z = 0.5–13Hz shift steps, space = key-up.
+      </div>
+      <div id="messages-wrap"></div>
+    </div>
+  </div>
+
+  <div id="tab-log" class="tab-content">
+    <div class="panel" style="height: 60vh; display:flex; flex-direction:column;">
+      <div class="panel-title">CAT log</div>
+      <div id="log" class="log"></div>
+      <div class="field-row" style="margin-top:8px;">
+        <input type="text" id="manual-cmd" placeholder="Manual CAT command, e.g. MM;" style="flex:1;">
+        <button id="btn-send">Send</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="toolbar">
+  <button id="btn-load-radio" class="primary" disabled>⭯ Read from radio</button>
+  <button id="btn-write-radio" class="primary" disabled>⬆ Write to radio</button>
+  <span class="spacer"></span>
+  <div id="progress-wrap" class="progress-wrap">
+    <span id="progress-label"></span>
+    <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+  </div>
+  <button id="btn-save-json">Save JSON</button>
+  <button id="btn-load-json">Load JSON</button>
+  <input type="file" id="file-input" accept=".json" style="display:none;">
+  <details class="advanced">
+    <summary>Advanced: menu paths</summary>
+    <div class="advanced-body">
+      <div class="field"><label>Virtual U3S path</label><input type="text" id="path-vu3s" value="Configuration|Virtual U3S" style="width:220px;"></div>
+      <div class="field"><label>Messages path</label><input type="text" id="path-msgs" value="Messages" style="width:140px;"></div>
+      <span class="hint">Used if auto-discovery doesn't find the menus by name on your firmware</span>
+    </div>
+  </details>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════
+   SERIAL / CAT INFRASTRUCTURE
+   (same protocol as qmx-smart-backup-restore: 115200 8N1,
+   semicolon-terminated commands, MM{path}; get, MM{path}=v; set)
+   ═══════════════════════════════════════════════ */
+
+let port = null, reader = null, writer = null;
+let rxBuf = '', rxResolve = null, rxReject = null, rxTimer = null;
+let closing = false, busy = false;
+
+const dot = document.getElementById('dot');
+const connText = document.getElementById('conn-text');
+const btnConnect = document.getElementById('btn-connect');
+const btnDisconnect = document.getElementById('btn-disconnect');
+const btnLoadRadio = document.getElementById('btn-load-radio');
+const btnWriteRadio = document.getElementById('btn-write-radio');
+const logEl = document.getElementById('log');
+const progressWrap = document.getElementById('progress-wrap');
+const progressBar = document.getElementById('progress-bar');
+const progressLabel = document.getElementById('progress-label');
+const noSerial = document.getElementById('no-serial');
+
+if (!('serial' in navigator)) { noSerial.style.display = 'block'; btnConnect.disabled = true; }
+
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('tab-' + t.dataset.tab).classList.add('active');
+  });
+});
+
+// ── Light / dark theme toggle ──
+const btnTheme = document.getElementById('btn-theme');
+(function () {
+  const saved = localStorage.getItem('qmx-vu3s-theme');
+  if (saved === 'light') { document.documentElement.dataset.theme = 'light'; btnTheme.textContent = '🌙 Dark'; }
+})();
+btnTheme.addEventListener('click', () => {
+  const isLight = document.documentElement.dataset.theme === 'light';
+  if (isLight) {
+    delete document.documentElement.dataset.theme;
+    btnTheme.textContent = '☀ Light';
+    localStorage.setItem('qmx-vu3s-theme', 'dark');
+  } else {
+    document.documentElement.dataset.theme = 'light';
+    btnTheme.textContent = '🌙 Dark';
+    localStorage.setItem('qmx-vu3s-theme', 'light');
+  }
+});
+
+// ── UI text size ──
+const scaleSel = document.getElementById('ui-scale');
+const supportsZoom = (typeof document.body.style.zoom === 'string');
+function applyScale(v) {
+  if (supportsZoom) {
+    document.documentElement.style.zoom = (v === 1 ? '' : String(v));
+  } else {
+    // Older engines with no zoom support: scale the root font size instead.
+    document.documentElement.style.fontSize = (100 * v) + '%';
+    document.body.style.fontSize = (13 * v) + 'px';
+  }
+}
+(function () {
+  const saved = parseFloat(localStorage.getItem('qmx-vu3s-scale'));
+  const v = (saved && saved >= 1 && saved <= 2) ? saved : 1;
+  scaleSel.value = String(v);
+  applyScale(v);
+})();
+scaleSel.addEventListener('change', () => {
+  const v = parseFloat(scaleSel.value) || 1;
+  applyScale(v);
+  localStorage.setItem('qmx-vu3s-scale', String(v));
+});
+
+function ts() { return new Date().toTimeString().slice(0, 8); }
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function log(msg, cls = 'log-info') {
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `<span class="log-ts">${ts()}</span><span class="${cls}">${escHtml(msg)}</span>`;
+  logEl.appendChild(line); logEl.scrollTop = logEl.scrollHeight;
+}
+function logSection(msg) {
+  const line = document.createElement('div');
+  line.className = 'log-section'; line.textContent = '── ' + msg + ' ──';
+  logEl.appendChild(line); logEl.scrollTop = logEl.scrollHeight;
+}
+function logTx(cmd) { log('TX  ' + cmd, 'log-tx'); }
+function logRx(resp) { log('RX  ' + resp, 'log-rx'); }
+function logErr(msg) { log('ERR ' + msg, 'log-err'); }
+
+let toastTimer = null;
+function toast(msg, err = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show' + (err ? ' err' : '');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 4000);
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+class CatError extends Error { constructor(cmd) { super('Not supported: ' + cmd); this.catError = true; } }
+
+function setConnected(state) {
+  dot.className = 'status-dot' + (state === 'connected' ? ' connected' : state === 'busy' ? ' busy' : '');
+  connText.textContent = state === 'connected' ? 'Connected' : state === 'busy' ? 'Busy…' : 'Not connected';
+  btnDisconnect.disabled = state === 'disconnected';
+  btnLoadRadio.disabled = state !== 'connected';
+  btnWriteRadio.disabled = state !== 'connected' || !liveState;
+  btnConnect.disabled = state !== 'disconnected';
+}
+
+async function drainRx(ms) { rxBuf = ''; await delay(ms); rxBuf = ''; }
+
+async function catProbe() {
+  rxBuf = '';
+  try {
+    const enc = new TextEncoder();
+    const w = port.writable.getWriter();
+    await w.write(enc.encode('ID;'));
+    w.releaseLock();
+    logTx('ID; [probe]');
+    const resp = await new Promise(resolve => {
+      const poll = setInterval(() => { if (rxBuf.includes(';')) { clearInterval(poll); clearTimeout(timer); resolve(rxBuf); } }, 20);
+      const timer = setTimeout(() => { clearInterval(poll); resolve(rxBuf); }, 150);
+    });
+    logRx(resp.slice(0, 60) + (resp.length > 60 ? '…' : ''));
+    rxBuf = '';
+    if (!resp) return 'none';
+    if ([...resp].some(c => c.charCodeAt(0) === 0x1b)) return 'terminal';
+    if (resp.includes(';')) return 'ok';
+    return 'none';
+  } catch (e) { logErr('Probe failed: ' + e.message); return 'none'; }
+}
+
+async function exitTerminalMode() {
+  try {
+    const enc = new TextEncoder();
+    const w = port.writable.getWriter();
+    await w.write(enc.encode('EXIT\r'));
+    w.releaseLock();
+    logTx('EXIT\\r [exit terminal mode]');
+  } catch (e) { logErr('exitTerminalMode: ' + e.message); }
+}
+
+btnConnect.addEventListener('click', async () => {
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' });
+    startReader();
+    log('Port opened at 115200 baud — probing CAT mode…');
+    await drainRx(100);
+    const probe = await catProbe();
+    if (probe === 'ok') {
+      setConnected('connected'); log('CAT mode confirmed — ready');
+    } else if (probe === 'terminal') {
+      log('Terminal mode detected — sending EXIT…', 'log-info');
+      await exitTerminalMode(); await drainRx(200);
+      const probe2 = await catProbe();
+      if (probe2 === 'ok') { setConnected('connected'); log('CAT mode confirmed after EXIT — ready'); }
+      else { logErr('Could not establish CAT mode. Try reconnecting.'); toast('CAT mode failed', true); }
+    } else {
+      log('No response to ID probe — port open, CAT status unknown', 'log-info');
+      setConnected('connected');
+    }
+  } catch (e) { logErr('Connect failed: ' + e.message); toast('Connection failed', true); }
+});
+
+btnDisconnect.addEventListener('click', async () => { await closePort(); setConnected('disconnected'); log('Disconnected'); });
+
+async function closePort() {
+  if (!port) return;
+  closing = true;
+  if (rxTimer) { clearTimeout(rxTimer); rxTimer = null; }
+  if (rxReject) { const r = rxReject; rxResolve = null; rxReject = null; r(new Error('Port closed')); }
+  try { if (writer) { writer.releaseLock(); writer = null; } } catch (e) {}
+  try { if (reader) reader.cancel(); } catch (e) {}
+  await delay(80);
+  try { if (reader) { reader.releaseLock(); reader = null; } } catch (e) {}
+  try { await port.close(); } catch (e) {}
+  port = null; closing = false;
+}
+
+async function startReader() {
+  const dec = new TextDecoder();
+  try {
+    while (port && port.readable && !closing) {
+      reader = port.readable.getReader();
+      try {
+        while (!closing) {
+          const { value, done } = await reader.read();
+          if (done || closing) break;
+          rxBuf += dec.decode(value);
+          if (rxResolve && rxBuf.includes(';')) {
+            const semi = rxBuf.indexOf(';');
+            const resp = rxBuf.slice(0, semi + 1);
+            const looksLikeCAT = /^(MM|ID|VN|OM|UI|BN|SR|GP|\?)/.test(resp);
+            if (looksLikeCAT) {
+              rxBuf = rxBuf.slice(semi + 1);
+              if (rxTimer) { clearTimeout(rxTimer); rxTimer = null; }
+              const res = rxResolve; rxResolve = null; rxReject = null; res(resp);
+            } else { rxBuf = rxBuf.slice(semi + 1); }
+          }
+        }
+      } catch (e) { if (rxReject) { const r = rxReject; rxResolve = null; rxReject = null; r(e); } }
+      finally { try { reader.releaseLock(); } catch (e) {} reader = null; }
+    }
+  } catch (e) {}
+}
+
+async function sendCAT(cmd, waitResp = true, timeoutMs = 150) {
+  if (!port || !port.writable) throw new Error('Port not open');
+  const enc = new TextEncoder();
+  writer = port.writable.getWriter();
+  try { await writer.write(enc.encode(cmd)); } finally { writer.releaseLock(); writer = null; }
+  logTx(cmd);
+  if (!waitResp) return '';
+  return new Promise((resolve, reject) => {
+    rxResolve = resolve; rxReject = reject;
+    rxTimer = setTimeout(() => { if (rxResolve) { rxResolve = null; rxReject = null; resolve(''); } }, timeoutMs);
+  });
+}
+
+async function cat(cmd, waitResp = true, timeout = 150) {
+  const full = cmd.endsWith(';') ? cmd : cmd + ';';
+  const resp = await sendCAT(full, waitResp, timeout);
+  if (resp) logRx(resp);
+  const body = resp.replace(/;$/, '').trim();
+  if (body === '?') throw new CatError(full);
+  return body;
+}
+
+/* mmDiscover: probe one menu node. Returns {type, listType, name, cols} or null at end-of-list. */
+async function mmDiscover(path) {
+  try {
+    const resp = await cat(`MM${path}?`, true, 200);
+    if (!resp) return null;
+    const body = resp.startsWith('MM') ? resp.slice(2) : resp;
+    const parts = body.split('|');
+    if (parts.length < 3) return null;
+    const type = parseInt(parts[0]);
+    const listType = parseInt(parts[1]);
+    let name = parts[2];
+    let cols = null;
+    const m = name.match(/^(.+)\[(\d+)\]$/);
+    if (m) { name = m[1]; cols = parseInt(m[2]); }
+    return { type, listType, name, cols };
+  } catch (e) { if (e.catError) return null; throw e; }
+}
+
+async function mmGet(path) {
+  try {
+    const resp = await cat(`MM${path}`, true, 150);
+    if (!resp) return null;
+    const body = resp.startsWith('MM') ? resp.slice(2) : resp;
+    return body || null;
+  } catch (e) { if (e.catError) return null; throw e; }
+}
+
+async function mmSet(setPath, value) {
+  await cat(`MM${setPath}=${value};`, true, 30);
+  await delay(20);
+  const readback = await mmGet(setPath);
+  return readback;
+}
+
+const isNumericName = s => /^\d/.test(String(s || ''));
+
+/* Find a named submenu item starting from a given path, by walking siblings
+   and recursing into submenus (bounded depth) — mirrors the backup/restore
+   tool's own name-matching logic rather than assuming a fixed menu order. */
+async function findMenuItem(startPath, startNamed, startSet, targetName, maxDepth) {
+  async function walk(path, named, setP, depth) {
+    if (depth > maxDepth) return null;
+    let idx = 0;
+    while (true) {
+      const itemPath = path === '' ? String(idx) : `${path}|${idx}`;
+      const item = await mmDiscover(itemPath);
+      if (!item) break;
+      const itemNamed = named === '' ? item.name : `${named}|${item.name}`;
+      const comp = isNumericName(item.name) ? String(idx) : item.name;
+      const itemSet = setP === '' ? comp : `${setP}|${comp}`;
+      if (item.name.toLowerCase() === targetName.toLowerCase()) {
+        return { path: itemPath, named: itemNamed, setPath: itemSet, item };
+      }
+      if (item.type === 0 && item.cols === null) {
+        const found = await walk(itemPath, itemNamed, itemSet, depth + 1);
+        if (found) return found;
+      }
+      idx++;
+      await delay(3);
+    }
+    return null;
+  }
+  return walk(startPath, startNamed, startSet, 0);
+}
+
+/* ═══════════════════════════════════════════════
+   MODE TABLE — from the Virtual U3S manual, fw 1_04_008a
+   ═══════════════════════════════════════════════ */
+
+const MODES = [
+  'WSPR','WSPR15','CW','CW-ID','FSK','FSKCW','QRSS','DFCW','Slow Hell','Hell','DX Hell',
+  'Opera 05','Opera 1','Opera 2','Opera 4','Opera 8','Opera 32','Opera 65','Opera 2H',
+  'PI4','JT9_1','JT9_2','JT9_5','JT9_10','JT9_30','ISCAT_A','ISCAT_B','JT65A','JT65B','JT65C','RTTY','RX'
+];
+
+const WSPR_POWERS = [0,3,7,10,13,17,20,23,27,30,33,37,40,43,47,50,53,57,60];
+
+// power/speed field semantics + whether a free-text Message is used, per mode
+const MODE_INFO = {
+  'WSPR':     { ps: 'wspr-power', msg: false, locator: true,  frame: 'even2' },
+  'WSPR15':   { ps: 'wspr-power', msg: false, locator: true,  frame: 'mult15' },
+  'CW':       { ps: 'wpm',        msg: true },
+  'CW-ID':    { ps: 'ignored',    msg: false, callsign: true, note: 'always 12wpm, sends Callsign' },
+  'FSK':      { ps: 'wpm',        msg: true },
+  'FSKCW':    { ps: 'seconds',    msg: true, note: 'dit duration' },
+  'QRSS':     { ps: 'seconds',    msg: true, note: 'dit duration' },
+  'DFCW':     { ps: 'seconds',    msg: true, note: 'symbol duration' },
+  'Slow Hell':{ ps: 'seconds',    msg: true, note: 'sec/char (=42×sec/pixel)' },
+  'Hell':     { ps: 'ignored',    msg: true },
+  'DX Hell':  { ps: 'ignored',    msg: true },
+  'Opera 05': { ps: 'ignored',    msg: false, callsign: true },
+  'Opera 1':  { ps: 'ignored',    msg: false, callsign: true },
+  'Opera 2':  { ps: 'ignored',    msg: false, callsign: true },
+  'Opera 4':  { ps: 'ignored',    msg: false, callsign: true },
+  'Opera 8':  { ps: 'ignored',    msg: false, callsign: true },
+  'Opera 32': { ps: 'ignored',    msg: false, callsign: true },
+  'Opera 65': { ps: 'ignored',    msg: false, callsign: true },
+  'Opera 2H': { ps: 'ignored',    msg: false, callsign: true },
+  'PI4':      { ps: 'ignored',    msg: false, callsign: true, locator: true, note: 'not explicit in manual — assumed ignored' },
+  'JT9_1':    { ps: 'ignored',    msg: true, frame: 'mult1' },
+  'JT9_2':    { ps: 'ignored',    msg: true, frame: 'mult2' },
+  'JT9_5':    { ps: 'ignored',    msg: true, frame: 'mult5' },
+  'JT9_10':   { ps: 'ignored',    msg: true, frame: 'mult10' },
+  'JT9_30':   { ps: 'ignored',    msg: true, frame: 'mult30' },
+  'ISCAT_A':  { ps: 'ignored',    msg: true, frame: 'nonzero' },
+  'ISCAT_B':  { ps: 'ignored',    msg: true, frame: 'nonzero' },
+  'JT65A':    { ps: 'ignored',    msg: true, frame: 'mult1' },
+  'JT65B':    { ps: 'ignored',    msg: true, frame: 'mult1' },
+  'JT65C':    { ps: 'ignored',    msg: true, frame: 'mult1' },
+  'RTTY':     { ps: 'ignored',    msg: true },
+  'RX':       { ps: 'ignored',    msg: false },
+};
+
+const WSPR_BANDS = [
+  ['2200m','137500'],['600m','475700'],['160m','1838100'],['80m','3570100'],['60m','5288700'],
+  ['40m','7040100'],['30m','10140200'],['20m','14097100'],['17m','18106100'],['15m','21096100'],
+  ['12m','24926100'],['10m','28126100'],['8m','40681500'],['6m','50294500'],['4m','70092500']
+];
+const OPERA_FREQS = [
+  ['137,500 Opera32','137500'],['478,500 Opera8','478500'],['1,837,500 Opera4','1837500'],
+  ['3,548,500 Opera2','3548500'],['5,290,500 Opera2','5290500'],['7,039,500 Opera2','7039500'],
+  ['10,136,500 Opera2','10136500'],['14,063,500 Opera2','14063500'],['18,106,500 Opera2','18106500'],
+  ['21,075,500 Opera1','21075500'],['24,926,500 Opera1','24926500'],['28,071,500 Opera1','28071500'],
+  ['50,071,500 Opera1','50071500'],['70,094,500 Opera05','70094500']
+];
+
+/* ═══════════════════════════════════════════════
+   STATE
+   ═══════════════════════════════════════════════ */
+
+// liveState holds what was last read from (or successfully written to) the radio,
+// keyed by setPath -> {value, namedPath}. Used to diff on Write (only send changed leaves).
+let liveState = null;
+let vu3sPath = null;   // {path, named, setPath}
+let msgsPath = null;
+let bandTable = null;  // [{name, min, max, tx}] read from the radio's Band config.
+
+const NUM_SLOTS = 16;
+const cfg = {}; // main config values, keyed by field name
+const schedule = []; // array of 16 { enable, frequency, mode, powerSpeed, msgIndex }
+const messages = []; // array of up to 12 strings
+
+for (let i = 0; i < NUM_SLOTS; i++) schedule.push({ enable: 'DISABLED', frequency: '', mode: 'CW', powerSpeed: '', msgIndex: '0' });
+for (let i = 0; i < 12; i++) messages.push('');
+
+/* ═══════════════════════════════════════════════
+   RENDER — MAIN CONFIG
+   ═══════════════════════════════════════════════ */
+
+const cfgFields = ['enable','pav','callsign','locator','extwspr','fskshift','frame','start','caltime','settime'];
+function readCfgForm() {
+  cfg.enable    = document.getElementById('cfg-enable').value;
+  cfg.pav       = document.getElementById('cfg-pav').value;
+  cfg.callsign  = document.getElementById('cfg-callsign').value.toUpperCase();
+  cfg.locator   = document.getElementById('cfg-locator').value.toUpperCase();
+  cfg.extwspr   = document.getElementById('cfg-extwspr').value;
+  cfg.fskshift  = document.getElementById('cfg-fskshift').value;
+  cfg.frame     = document.getElementById('cfg-frame').value;
+  cfg.start     = document.getElementById('cfg-start').value;
+  cfg.caltime   = document.getElementById('cfg-caltime').value;
+  cfg.settime   = document.getElementById('cfg-settime').value;
+}
+function writeCfgForm() {
+  document.getElementById('cfg-enable').value    = cfg.enable    || 'DISABLED';
+  document.getElementById('cfg-pav').value       = cfg.pav       || '';
+  document.getElementById('cfg-callsign').value  = cfg.callsign  || '';
+  document.getElementById('cfg-locator').value   = cfg.locator   || '';
+  document.getElementById('cfg-extwspr').value   = cfg.extwspr   || 'DISABLED';
+  document.getElementById('cfg-fskshift').value  = cfg.fskshift  || '';
+  document.getElementById('cfg-frame').value     = cfg.frame     || '';
+  document.getElementById('cfg-start').value     = cfg.start     || '';
+  document.getElementById('cfg-caltime').value   = cfg.caltime   || '';
+  document.getElementById('cfg-settime').value   = cfg.settime   || '';
+}
+document.getElementById('btn-time-now').addEventListener('click', () => {
+  const n = new Date();
+  const hh = String(n.getUTCHours()).padStart(2,'0'), mm = String(n.getUTCMinutes()).padStart(2,'0');
+  document.getElementById('cfg-settime').value = hh + mm;
+  runValidation();
+});
+document.querySelectorAll('#tab-config input, #tab-config select').forEach(el => el.addEventListener('input', () => { readCfgForm(); runValidation(); }));
+
+/* ═══════════════════════════════════════════════
+   RENDER — SCHEDULE TABLE
+   ═══════════════════════════════════════════════ */
+
+function renderScheduleTable() {
+  const t = document.getElementById('sched-table');
+  let html = '<thead><tr><th class="row-label">TX slot</th>';
+  for (let i = 0; i < NUM_SLOTS; i++) html += `<th>${i}</th>`;
+  html += '</tr></thead><tbody>';
+
+  html += '<tr><td class="row-label">Enable</td>';
+  for (let i = 0; i < NUM_SLOTS; i++) html += `<td><select data-slot="${i}" data-field="enable"><option>DISABLED</option><option>ENABLED</option></select></td>`;
+  html += '</tr>';
+
+  html += '<tr><td class="row-label">Frequency (Hz)</td>';
+  for (let i = 0; i < NUM_SLOTS; i++) html += `<td>
+      <div class="freq-picker">
+        <input type="text" inputmode="numeric" data-slot="${i}" data-field="frequency" style="width:88px;">
+      </div>
+      <select data-slot="${i}" data-field="freqpreset" style="margin-top:2px;width:100%;"><option value="">quick…</option></select>
+    </td>`;
+  html += '</tr>';
+
+  html += '<tr><td class="row-label">Mode</td>';
+  for (let i = 0; i < NUM_SLOTS; i++) {
+    html += `<td><select data-slot="${i}" data-field="mode">`;
+    html += MODES.map(m => `<option value="${m}">${m}</option>`).join('');
+    html += '</select></td>';
+  }
+  html += '</tr>';
+
+  html += '<tr><td class="row-label">Power / Speed</td>';
+  for (let i = 0; i < NUM_SLOTS; i++) html += `<td><input type="text" data-slot="${i}" data-field="powerSpeed" style="width:70px;"></td>`;
+  html += '</tr>';
+  html += '<tr><td class="row-label hint-row">(meaning)</td>';
+  for (let i = 0; i < NUM_SLOTS; i++) html += `<td class="hint-row" id="ps-hint-${i}"></td>`;
+  html += '</tr>';
+
+  html += '<tr><td class="row-label">Message index</td>';
+  for (let i = 0; i < NUM_SLOTS; i++) {
+    html += `<td><select data-slot="${i}" data-field="msgIndex">`;
+    for (let m = 0; m < 12; m++) html += `<option value="${m}">Msg ${m+1}</option>`;
+    html += '</select></td>';
+  }
+  html += '</tr>';
+
+  t.innerHTML = html;
+
+  // wire events
+  t.querySelectorAll('select[data-field], input[data-field]').forEach(el => {
+    el.addEventListener('input', () => onScheduleCellChange(el));
+    el.addEventListener('change', () => onScheduleCellChange(el));
+  });
+  t.querySelectorAll('select[data-field="freqpreset"]').forEach(sel => {
+    const slot = +sel.dataset.slot;
+    sel.addEventListener('change', () => {
+      if (sel.value) {
+        t.querySelector(`input[data-slot="${slot}"][data-field="frequency"]`).value = sel.value;
+        schedule[slot].frequency = sel.value;
+        sel.value = '';
+        runValidation();
+      }
+    });
+  });
+
+  updateAllFreqPresets();
+  updateAllPsHints();
+  pushScheduleToForm();
+}
+
+function updateAllFreqPresets() {
+  // Once the band table has been read, presets the radio can't resolve
+  // to a band are shown greyed out and can't be picked.
+  const opt = (value, label) => {
+    const band = bandFor(value);
+    if (band === null) return `<option value="${value}" disabled>${label} — no band configured</option>`;
+    return `<option value="${value}">${label}</option>`;
+  };
+  for (let i = 0; i < NUM_SLOTS; i++) {
+    const sel = document.querySelector(`select[data-slot="${i}"][data-field="freqpreset"]`);
+    if (!sel) continue;
+    const mode = schedule[i].mode;
+    let opts = '<option value="">quick…</option>';
+    if (mode === 'WSPR' || mode === 'WSPR15') {
+      opts += WSPR_BANDS.map(([n,f]) => opt(f, `${n} — ${f}`)).join('');
+    } else if (mode === 'RX') {
+      // Listening: the radio wants the USB dial frequency, which sits
+      // 1500 Hz below the WSPR transmit centre.
+      opts += WSPR_BANDS.map(([n,f]) => {
+        const dial = String(Number(f) - 1500);
+        return opt(dial, `${n} — ${dial} (dial)`);
+      }).join('');
+    } else if (mode.startsWith('Opera')) {
+      opts += OPERA_FREQS.map(([n,f]) => opt(f, n)).join('');
+    }
+    sel.innerHTML = opts;
+  }
+}
+
+function updateAllPsHints() {
+  for (let i = 0; i < NUM_SLOTS; i++) {
+    const el = document.getElementById(`ps-hint-${i}`);
+    if (!el) continue;
+    const info = MODE_INFO[schedule[i].mode] || {};
+    let hint = '';
+    switch (info.ps) {
+      case 'wpm': hint = 'wpm'; break;
+      case 'seconds': hint = 'sec ' + (info.note || ''); break;
+      case 'wspr-power': hint = 'dBm (0,3,7…60)'; break;
+      case 'ignored': hint = 'ignored' + (info.note ? ' — ' + info.note : ''); break;
+      default: hint = '';
+    }
+    el.textContent = hint;
+    const psInput = document.querySelector(`input[data-slot="${i}"][data-field="powerSpeed"]`);
+    if (psInput) psInput.disabled = (info.ps === 'ignored');
+    const msgSel = document.querySelector(`select[data-slot="${i}"][data-field="msgIndex"]`);
+    if (msgSel) msgSel.disabled = !info.msg;
+  }
+}
+
+function onScheduleCellChange(el) {
+  const slot = +el.dataset.slot, field = el.dataset.field;
+  schedule[slot][field] = el.value;
+  if (field === 'mode') { updateAllFreqPresets(); updateAllPsHints(); }
+  runValidation();
+}
+
+function pushScheduleToForm() {
+  for (let i = 0; i < NUM_SLOTS; i++) {
+    const s = schedule[i];
+    const set = (f, v) => { const e = document.querySelector(`[data-slot="${i}"][data-field="${f}"]`); if (e) e.value = v; };
+    set('enable', s.enable); set('frequency', s.frequency); set('mode', s.mode);
+    set('powerSpeed', s.powerSpeed); set('msgIndex', s.msgIndex);
+  }
+  updateAllFreqPresets(); updateAllPsHints();
+}
+
+/* ═══════════════════════════════════════════════
+   RENDER — MESSAGES
+   ═══════════════════════════════════════════════ */
+
+const TAGS = ['#CS','#M4','#M6','#LT','#LN','#AT','#GV'];
+
+function renderMessages() {
+  const wrap = document.getElementById('messages-wrap');
+  wrap.innerHTML = '';
+  for (let i = 0; i < 12; i++) {
+    const card = document.createElement('div');
+    card.className = 'msg-card';
+    card.innerHTML = `
+      <div class="msg-head"><span class="name">Message ${i+1}</span><span class="count" id="msg-count-${i}">0 chars</span></div>
+      <textarea data-idx="${i}" maxlength="200"></textarea>
+      <div class="tag-btns">${TAGS.map(t => `<button type="button" data-idx="${i}" data-tag="${t}">${t}</button>`).join('')}</div>
+    `;
+    wrap.appendChild(card);
+  }
+  wrap.querySelectorAll('textarea').forEach(ta => {
+    ta.addEventListener('input', () => {
+      const i = +ta.dataset.idx;
+      messages[i] = ta.value;
+      document.getElementById(`msg-count-${i}`).textContent = ta.value.length + ' chars';
+      runValidation();
+    });
+  });
+  wrap.querySelectorAll('button[data-tag]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const i = +btn.dataset.idx;
+      const ta = wrap.querySelector(`textarea[data-idx="${i}"]`);
+      const pos = ta.selectionStart ?? ta.value.length;
+      ta.value = ta.value.slice(0, pos) + btn.dataset.tag + ' ' + ta.value.slice(pos);
+      messages[i] = ta.value;
+      document.getElementById(`msg-count-${i}`).textContent = ta.value.length + ' chars';
+      ta.focus();
+      runValidation();
+    });
+  });
+  pushMessagesToForm();
+}
+function pushMessagesToForm() {
+  for (let i = 0; i < 12; i++) {
+    const ta = document.querySelector(`textarea[data-idx="${i}"]`);
+    if (ta) { ta.value = messages[i] || ''; document.getElementById(`msg-count-${i}`).textContent = (messages[i]||'').length + ' chars'; }
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   VALIDATION — mirrors the manual's §3.3 error checks
+   ═══════════════════════════════════════════════ */
+
+function validCallsignWSPR(cs) {
+  // 1-2 alnum, 1 digit, 2-3 letters — total 4-6 chars
+  return /^[A-Z0-9]{1,2}[0-9][A-Z]{2,3}$/.test(cs);
+}
+function validCallsignExtended(cs) {
+  if (validCallsignWSPR(cs)) return true;
+  if (/^[A-Z0-9]{1,3}\/[A-Z0-9]{1,2}[0-9][A-Z]{2,3}$/.test(cs)) return true; // prefix
+  const base = cs.split('/')[0];
+  if (/\/[0-9A-Z]$/.test(cs) && validCallsignWSPR(base)) return true; // single suffix
+  if (/\/\d{2}$/.test(cs) && validCallsignWSPR(base)) return true;    // double-digit suffix
+  return false;
+}
+function validLocator(loc) { return /^[A-R]{2}[0-9]{2}[A-X]{2}$/.test(loc); }
+function validCallsignCWID(cs) { return cs.length > 0 && /^[A-Z0-9 \/]+$/.test(cs); }
+
+function runValidation() {
+  readCfgForm();
+  const issues = [];
+  const enabledSlots = schedule.map((s,i)=>({...s, i})).filter(s => s.enable === 'ENABLED');
+
+  if (cfg.enable === 'ENABLED' && enabledSlots.length === 0) {
+    issues.push('Virtual U3S is Enabled but no schedule slots are Enabled (U3S error: Schedule).');
+  }
+
+  for (const s of enabledSlots) {
+    const label = `Slot ${s.i} (${s.mode})`;
+    const info = MODE_INFO[s.mode] || {};
+
+    if (!s.frequency || !/^\d+$/.test(s.frequency) || +s.frequency <= 0) {
+      issues.push(`${label}: Frequency is zero or invalid (U3S error 0${s.i}: Frequency).`);
+    } else {
+      const band = bandFor(s.frequency);
+      if (band === null) {
+        issues.push(`${label}: ${(+s.frequency/1e6).toFixed(6)} MHz falls outside every band in the radio's Band config. table, so no LPF can be selected (U3S error 0${s.i}: Frequency). Configured: ${bandRangesText()}.`);
+      } else if (band && !band.tx && s.mode !== 'RX') {
+        issues.push(`${label}: the ${band.name}m band has Transmit DISABLED in Band config., so this slot can't key up.`);
+      }
+    }
+
+    if (info.ps === 'wspr-power') {
+      if (!WSPR_POWERS.includes(+s.powerSpeed)) {
+        issues.push(`${label}: Power must be one of ${WSPR_POWERS.join(',')} dBm (U3S error: Power).`);
+      }
+    } else if (info.ps === 'wpm' || info.ps === 'seconds') {
+      if (!s.powerSpeed || +s.powerSpeed <= 0) {
+        issues.push(`${label}: Power/Speed cannot be zero (U3S error: Speed).`);
+      }
+    }
+
+    if (info.callsign) {
+      if (s.mode === 'CW-ID') {
+        if (!validCallsignCWID(cfg.callsign)) issues.push(`${label}: Callsign must be non-empty, A-Z 0-9 space / only (U3S error: Callsign).`);
+      } else if (s.mode.startsWith('Opera')) {
+        if (!validCallsignWSPR(cfg.callsign)) issues.push(`${label}: Opera requires a plain 4–6 char callsign (no prefix/suffix even with Extended WSPR) (U3S error: Callsign).`);
+      } else {
+        const ok = cfg.extwspr === 'ENABLED' ? validCallsignExtended(cfg.callsign) : validCallsignWSPR(cfg.callsign);
+        if (!ok) issues.push(`${label}: Callsign doesn't satisfy WSPR/PI4 format rules${cfg.extwspr==='ENABLED' ? ' (Extended WSPR on)' : ''} (U3S error: Callsign).`);
+      }
+    }
+
+    if (info.locator && !validLocator(cfg.locator)) {
+      issues.push(`${label}: Locator is empty or invalid — needs AA00AA form (U3S error: Grid locator).`);
+    }
+
+    const frame = +cfg.frame || 0;
+    if (info.frame === 'even2' && (frame === 0 || frame % 2 !== 0)) issues.push(`${label}: Frame must be a non-zero multiple of 2 for WSPR (U3S error: Frame).`);
+    if (info.frame === 'mult15' && (frame === 0 || frame % 15 !== 0)) issues.push(`${label}: Frame must be a non-zero multiple of 15 for WSPR15 (U3S error: Frame).`);
+    if (info.frame === 'nonzero' && frame === 0) issues.push(`${label}: Frame must be non-zero for this mode (U3S error: Frame).`);
+    if (info.frame && info.frame.startsWith('mult') && info.frame !== 'mult15') {
+      const n = parseInt(info.frame.replace('mult',''),10);
+      if (frame === 0 || frame % n !== 0) issues.push(`${label}: Frame must be a non-zero multiple of ${n} min for this mode (U3S error: Frame).`);
+    }
+
+    if (info.msg) {
+      const idx = +s.msgIndex;
+      if (!messages[idx] || !messages[idx].trim()) issues.push(`${label}: Message ${idx+1} is empty.`);
+    }
+  }
+
+  if (cfg.extwspr === 'ENABLED') {
+    const hasOpera = enabledSlots.some(s => s.mode.startsWith('Opera'));
+    const csHasAffix = cfg.callsign && cfg.callsign.includes('/');
+    if (hasOpera && csHasAffix) issues.push('Callsign has a prefix/suffix for Extended WSPR, which will make every Opera slot fail (Opera doesn\'t support prefix/suffix).');
+  }
+
+  const box = document.getElementById('validation');
+  const summary = document.getElementById('validation-summary');
+  const list = document.getElementById('validation-list');
+  list.innerHTML = '';
+  if (issues.length === 0) {
+    box.className = 'validation ok';
+    summary.style.display = ''; summary.textContent = liveState ? 'No issues found.' : 'No configuration loaded yet.';
+  } else {
+    box.className = 'validation bad';
+    summary.style.display = 'none';
+    for (const msg of issues) { const li = document.createElement('li'); li.textContent = '⚠ ' + msg; list.appendChild(li); }
+  }
+  return issues;
+}
+
+/* ═══════════════════════════════════════════════
+   READ FROM RADIO
+   ═══════════════════════════════════════════════ */
+
+function setProgress(pct, label) {
+  progressWrap.classList.add('visible');
+  progressBar.style.width = pct + '%';
+  progressLabel.textContent = label;
+}
+function hideProgress() { progressWrap.classList.remove('visible'); progressBar.style.width = '0%'; }
+
+const CFG_LEAVES = [
+  ['Enable','enable'], ['PA Voltage','pav'], ['Callsign','callsign'], ['Locator','locator'],
+  ['Extended WSPR','extwspr'], ['FSK shift','fskshift'], ['Frame','frame'], ['Start','start'],
+  ['Cal. time','caltime'], ['Set time','settime']
+];
+
+/* ═══════════════════════════════════════════════
+   BAND TABLE
+   The Virtual U3S resolves every slot frequency to a band in the
+   radio's own Band config. table in order to pick the LPF. A
+   frequency that matches no band gives "U3S error nn: Frequency",
+   so we read the table and check slot frequencies against it.
+   ═══════════════════════════════════════════════ */
+
+async function readBandTable() {
+  bandTable = null;
+  const grid = await findMenuItem('', '', '', 'Band config.', 3);
+  if (!grid) { logErr('Band config. table not found — slot frequencies can\'t be range-checked.'); return; }
+
+  // discover the rows so we don't depend on a fixed row order
+  const rows = {};
+  let r = 0;
+  while (true) {
+    const row = await mmDiscover(`${grid.path}|${r}`);
+    if (!row) break;
+    rows[row.name.toLowerCase()] = { idx: r, name: row.name };
+    r++;
+  }
+  const pick = (...names) => {
+    for (const n of names) if (rows[n.toLowerCase()]) return rows[n.toLowerCase()];
+    return null;
+  };
+  const rowName = pick('Band name (m)');
+  const rowMin  = pick('Frequency min', 'Frequency min.');
+  const rowMax  = pick('Frequency max', 'Frequency max.');
+  const rowTx   = pick('Transmit');
+
+  if (!rowMin || !rowMax) { logErr('Band config. has no Frequency min/max rows — skipping range check.'); return; }
+
+  const cols = grid.item && grid.item.cols ? grid.item.cols : 16;
+  const table = [];
+  for (let c = 0; c < cols; c++) {
+    const get = async row => {
+      if (!row) return null;
+      const comp = isNumericName(row.name) ? String(row.idx) : row.name;
+      return mmGet(`${grid.path}|${comp}[${c}]`);
+    };
+    const min = parseInt(await get(rowMin), 10);
+    const max = parseInt(await get(rowMax), 10);
+    const name = await get(rowName);
+    const tx = await get(rowTx);
+    await delay(6);
+    if (!isFinite(min) || !isFinite(max) || min <= 0 || max <= min) continue;  // unconfigured column
+    table.push({ name: name || `col ${c}`, col: c, min, max, tx: (tx || '').toUpperCase() !== 'DISABLED' });
+  }
+  bandTable = table.length ? table : null;
+  if (bandTable) {
+    log(`Band table: ${bandTable.map(b => b.name + 'm').join(', ')}`);
+  } else {
+    logErr('Band config. table read back empty — skipping range check.');
+  }
+}
+
+function bandFor(freqHz) {
+  if (!bandTable) return undefined;          // unknown, don't judge
+  const f = +freqHz;
+  return bandTable.find(b => f >= b.min && f <= b.max) || null;
+}
+
+function bandRangesText() {
+  if (!bandTable) return '';
+  return bandTable.map(b => `${b.name}m ${(b.min/1e6).toFixed(3)}–${(b.max/1e6).toFixed(3)} MHz`).join(', ');
+}
+
+async function locateMenus() {
+  const vPath = document.getElementById('path-vu3s').value.trim();
+  const mPath = document.getElementById('path-msgs').value.trim();
+
+  logSection('Locating Virtual U3S menu');
+  let found = null;
+  if (vPath) {
+    // try the explicit path first as a named-path probe
+    const val = await mmGet(vPath.split('|').pop());
+    // fall through to search regardless; explicit path is used verbatim as override
+    found = { path: null, named: vPath, setPath: vPath };
+  }
+  const auto = await findMenuItem('', '', '', 'Virtual U3S', 4);
+  if (auto) { vu3sPath = auto; log(`Found "Virtual U3S" at: ${auto.named}`); }
+  else if (vPath) { vu3sPath = { path: null, named: vPath, setPath: vPath }; log(`Using manual path override: ${vPath}`, 'log-info'); }
+  else { logErr('Could not locate "Virtual U3S" menu — set the path manually under Advanced.'); }
+
+  logSection('Locating Messages menu');
+  const autoM = await findMenuItem('', '', '', 'Messages', 2);
+  if (autoM) { msgsPath = autoM; log(`Found "Messages" at: ${autoM.named}`); }
+  else if (mPath) { msgsPath = { path: null, named: mPath, setPath: mPath }; log(`Using manual path override: ${mPath}`, 'log-info'); }
+  else { logErr('Could not locate "Messages" menu — set the path manually under Advanced.'); }
+}
+
+btnLoadRadio.addEventListener('click', async () => {
+  if (!port || busy) return;
+  busy = true; setConnected('busy');
+  liveState = { cfg: {}, sched: {}, msgs: {} };
+  try {
+    await locateMenus();
+    if (!vu3sPath && !msgsPath) { toast('Menus not found — see log', true); return; }
+
+    logSection('Reading band table');
+    setProgress(3, 'Reading Band config…');
+    await readBandTable();
+    updateAllFreqPresets();
+
+    if (vu3sPath) {
+      logSection('Reading main configuration');
+      setProgress(5, 'Reading main config…');
+      for (const [name, field] of CFG_LEAVES) {
+        const setPath = `${vu3sPath.setPath}|${name}`;
+        const val = await mmGet(setPath);
+        cfg[field] = val === null ? '' : val;
+        liveState.cfg[field] = { setPath, value: cfg[field] };
+        await delay(10);
+      }
+      writeCfgForm();
+
+      logSection('Reading schedule grid');
+      setProgress(20, 'Finding Schedule grid…');
+      const gridInfo = await findMenuItem(vu3sPath.path || '', vu3sPath.named, vu3sPath.setPath, 'Schedule', 1);
+      if (gridInfo) {
+        // discover row names under the grid
+        let rowIdx = 0; const rows = [];
+        while (true) {
+          const rowItem = await mmDiscover(`${gridInfo.path}|${rowIdx}`);
+          if (!rowItem) break;
+          rows.push({ idx: rowIdx, name: rowItem.name });
+          rowIdx++;
+        }
+        const rowFieldMap = { 'Enable':'enable', 'Frequency':'frequency', 'Mode':'mode', 'Power/Speed':'powerSpeed', 'Message index':'msgIndex' };
+        let step = 0, total = rows.length * NUM_SLOTS;
+        for (const row of rows) {
+          const field = rowFieldMap[row.name];
+          for (let col = 0; col < NUM_SLOTS; col++) {
+            const comp = isNumericName(row.name) ? String(row.idx) : row.name;
+            const accessPath = `${gridInfo.path}|${comp}[${col}]`;
+            const setPath = `${gridInfo.setPath}|${comp}[${col}]`;
+            const val = await mmGet(accessPath);
+            if (field) {
+              schedule[col][field] = val === null ? '' : val;
+              liveState.sched[setPath] = { value: schedule[col][field], slot: col, field };
+            }
+            step++;
+            if (step % 8 === 0) setProgress(20 + Math.round(60 * step/total), `Schedule ${row.name} [${col}]…`);
+            await delay(6);
+          }
+        }
+        renderScheduleTable();
+      } else {
+        logErr('"Schedule" submenu not found under Virtual U3S.');
+      }
+    }
+
+    if (msgsPath) {
+      logSection('Reading messages');
+      setProgress(85, 'Reading messages…');
+      let idx = 0;
+      while (idx < 12) {
+        const item = await mmDiscover(`${msgsPath.path || ''}${msgsPath.path ? '|' : ''}${idx}`);
+        // fall back to named-path indexed probe if index-path form fails (path unknown)
+        let val = null, setPath = null;
+        if (msgsPath.path !== null) {
+          const accessPath = `${msgsPath.path}|${idx}`;
+          val = await mmGet(accessPath);
+          setPath = `${msgsPath.setPath}|Message ${idx+1}`;
+        } else {
+          setPath = `${msgsPath.setPath}|Message ${idx+1}`;
+          val = await mmGet(setPath);
+        }
+        if (val === null) break;
+        messages[idx] = val;
+        liveState.msgs[setPath] = { value: val, idx };
+        idx++;
+        await delay(10);
+      }
+      renderMessages();
+    }
+
+    setProgress(100, 'Done');
+    await delay(300);
+    toast('Loaded from radio ✓');
+    log('Read complete.');
+  } catch (e) {
+    logErr('Read failed: ' + e.message); toast('Read failed — see log', true);
+  } finally {
+    hideProgress(); busy = false; setConnected('connected');
+    runValidation();
+  }
+});
+
+/* ═══════════════════════════════════════════════
+   WRITE TO RADIO — diff current UI vs liveState, write only changed leaves
+   ═══════════════════════════════════════════════ */
+
+btnWriteRadio.addEventListener('click', async () => {
+  if (!port || busy) return;
+  const issues = runValidation();
+  if (issues.length) {
+    if (!confirm(`${issues.length} validation issue(s) found. Write to radio anyway?`)) return;
+  }
+  if (!liveState) { toast('Read from radio first, so changes can be diffed', true); return; }
+  readCfgForm();
+
+  busy = true; setConnected('busy');
+  const writes = [];
+
+  for (const [name, field] of CFG_LEAVES) {
+    if (field === 'settime') continue; // V2 FIX: this leaf is the live RTC, not a
+    // stored setting — the radio ignores writes to it via this protocol (confirmed
+    // 30-Aug: wrote "1034", read back "0039" = free-running elapsed time since
+    // power-on, not what was sent). Read-only in this tool; set via LCD or GPS.
+    const rec = liveState.cfg[field];
+    if (!rec) continue;
+    const newVal = String(cfg[field] ?? '');
+    if (newVal !== String(rec.value ?? '')) writes.push({ setPath: rec.setPath, value: newVal, label: `Config.${name}` });
+  }
+  for (const [setPath, rec] of Object.entries(liveState.sched)) {
+    const newVal = String(schedule[rec.slot][rec.field] ?? '');
+    if (newVal !== String(rec.value ?? '')) writes.push({ setPath, value: newVal, label: `Sched[${rec.slot}].${rec.field}` });
+  }
+  for (const [setPath, rec] of Object.entries(liveState.msgs)) {
+    const newVal = String(messages[rec.idx] ?? '');
+    if (newVal !== String(rec.value ?? '')) writes.push({ setPath, value: newVal, label: `Message ${rec.idx+1}` });
+  }
+
+  if (writes.length === 0) { toast('Nothing changed — nothing to write'); busy = false; setConnected('connected'); return; }
+
+  logSection(`Writing ${writes.length} changed value(s)`);
+  let ok = 0, fail = 0;
+  for (let i = 0; i < writes.length; i++) {
+    const w = writes[i];
+    setProgress(Math.round(100 * i / writes.length), w.label);
+    try {
+      const readback = await mmSet(w.setPath, w.value);
+      if (readback !== null && String(readback).trim().toLowerCase() === String(w.value).trim().toLowerCase()) {
+        log(`✓ ${w.label} = ${w.value}`, 'log-rx'); ok++;
+        // update liveState so a second write in the same session diffs correctly
+        for (const src of [liveState.cfg, liveState.msgs]) for (const k in src) if (src[k].setPath === w.setPath) src[k].value = w.value;
+        for (const k in liveState.sched) if (k === w.setPath) liveState.sched[k].value = w.value;
+      } else {
+        log(`✗ ${w.label}: wrote "${w.value}", read back "${readback}"`, 'log-err'); fail++;
+      }
+    } catch (e) {
+      log(`✗ ${w.label}: ${e.message}`, 'log-err'); fail++;
+    }
+    await delay(15);
+  }
+  hideProgress();
+  toast(fail ? `${ok} written, ${fail} failed — see log` : `${ok} value(s) written ✓`, fail > 0);
+  busy = false; setConnected('connected');
+});
+
+/* ═══════════════════════════════════════════════
+   MANUAL CAT COMMAND (log tab)
+   ═══════════════════════════════════════════════ */
+
+document.getElementById('btn-send').addEventListener('click', async () => {
+  const el = document.getElementById('manual-cmd');
+  const cmd = el.value.trim();
+  if (!cmd || !port) return;
+  try { await cat(cmd); } catch (e) { logErr(e.message); }
+  el.value = '';
+});
+document.getElementById('manual-cmd').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btn-send').click(); });
+
+/* ═══════════════════════════════════════════════
+   SAVE / LOAD JSON
+   ═══════════════════════════════════════════════ */
+
+document.getElementById('btn-save-json').addEventListener('click', () => {
+  readCfgForm();
+  const data = { meta: { tool: 'qmx-virtual-u3s-builder', saved: new Date().toISOString() }, cfg, schedule, messages };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `qmx-vu3s-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.json`;
+  a.click(); URL.revokeObjectURL(url);
+  toast('Saved JSON ✓');
+});
+
+document.getElementById('btn-load-json').addEventListener('click', () => document.getElementById('file-input').click());
+document.getElementById('file-input').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    Object.assign(cfg, data.cfg || {});
+    if (Array.isArray(data.schedule)) for (let i = 0; i < NUM_SLOTS && i < data.schedule.length; i++) Object.assign(schedule[i], data.schedule[i]);
+    if (Array.isArray(data.messages)) for (let i = 0; i < 12 && i < data.messages.length; i++) messages[i] = data.messages[i];
+    writeCfgForm(); pushScheduleToForm(); pushMessagesToForm();
+    toast('Loaded JSON ✓ (not yet written to radio)');
+    runValidation();
+  } catch (err) { toast('Load failed: ' + err.message, true); }
+  e.target.value = '';
+});
+
+/* ═══════════════════════════════════════════════
+   INIT
+   ═══════════════════════════════════════════════ */
+
+renderScheduleTable();
+renderMessages();
+runValidation();
+</script>
+</body>
+</html>
