@@ -57,3 +57,11 @@ WSPR, WSPR15, CW, CW‑ID, FSK, FSKCW, QRSS, DFCW, Slow Hell, Hell, DX Hell, Ope
 Paul Harrison, G4ADF / DJ0CU
 
 Use at your own risk. Only transmit on frequencies you are licensed to use.
+
+---
+
+## ☕ Support
+
+If this tool has been useful to you, you're welcome to buy me a coffee: **[paypal.me/PaulHarrison810](https://paypal.me/PaulHarrison810)**
+
+More of my free browser tools: **[sparks72.github.io](https://sparks72.github.io/)**
