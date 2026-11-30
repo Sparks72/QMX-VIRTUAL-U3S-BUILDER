@@ -178,7 +178,7 @@
       <option value="2">200%</option>
     </select>
   </label>
-  <span class="badge">115200 8N1</span>
+  <span class="badge">USB · Web Serial</span>
 </header>
 
 <div id="validation" class="validation ok" style="margin:12px 24px 0;">
@@ -464,9 +464,10 @@ async function exitTerminalMode() {
 btnConnect.addEventListener('click', async () => {
   try {
     port = await navigator.serial.requestPort();
+    // Web Serial needs a number to open the port; the radio is a USB virtual COM port and ignores it
     await port.open({ baudRate: 115200, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' });
     startReader();
-    log('Port opened at 115200 baud — probing CAT mode…');
+    log('Port opened (USB) — probing CAT mode…');
     await drainRx(100);
     const probe = await catProbe();
     if (probe === 'ok') {
